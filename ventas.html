@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Veterinaria chiguagua Market</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Arial', sans-serif; }
+    body { background-color: #eaf5ea; padding: 20px; }
+
+    header {
+      display: flex; align-items: center; justify-content: center;
+      background-color: #2e8b57; color: white; padding: 20px;
+      border-radius: 10px; margin-bottom: 20px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    header img { height: 100px; margin-right: 20px; border-radius: 10px; border: 2px solid white; }
+    header h1 { font-size: 2em; }
+
+    .contenedor {
+      max-width: 900px; margin: auto; background: white;
+      padding: 25px; border-radius: 15px; box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+
+    h3 { color: #2e8b57; margin-top: 20px; }
+    input, button { padding: 10px; margin: 5px 0; border-radius: 8px; border: 1px solid #ccc; font-size: 1em; }
+    button { cursor: pointer; background: #2e8b57; color: white; border: none; transition: 0.3s; }
+    button:hover { background: #3da16d; }
+
+    .producto, .carrito-item {
+      display: flex; align-items: center; justify-content: space-between;
+      margin: 10px 0; padding: 10px; border-radius: 8px;
+      background-color: #f2f2f2; box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    }
+
+    .producto img { width: 50px; height: 50px; border-radius: 8px; margin-right: 10px; object-fit: cover; border: 1px solid #ccc; }
+    .carrito-item span { flex-grow: 1; }
+    #total { font-weight: bold; font-size: 1.2em; color: #2e8b57; }
+
+    @media (max-width: 600px) {
+      header { flex-direction: column; } header img { margin-bottom: 10px; }
+      .producto, .carrito-item { flex-direction: column; align-items: flex-start; }
+      button { width: 100%; margin-top: 5px; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <img src="logo.png.jpeg" alt="Logo Veterinaria">
+  <h1>Veterinaria chiguagua Market</h1>
+</header>
+
+<div class="contenedor">
+  <h3>Agregar / Editar Producto</h3>
+  <input type="text" id="nombre" placeholder="Nombre del producto">
+  <input type="number" id="precio" placeholder="Precio (Q)">
+  <input type="number" id="cantidad" placeholder="Cantidad">
+  <input type="text" id="imagen" placeholder="URL de la imagen">
+  <button onclick="agregarProducto()">Agregar Producto</button>
+
+  <h3>Productos Disponibles</h3>
+  <div id="productos"></div>
+
+  <h3>Carrito de Compras</h3>
+  <div id="carrito"></div>
+
+  <h3>Datos del Cliente</h3>
+  <input type="text" id="cliente" placeholder="Nombre del cliente">
+  <input type="text" id="contacto" placeholder="Teléfono o correo">
+
+  <h3>Total: Q<span id="total">0.00</span></h3>
+
+  <button onclick="generarFactura()">Generar Factura PDF</button>
+  <button onclick="borrarFacturas()">Eliminar Facturas Guardadas</button>
+</div>
+
+<script>
+let productos = [];
+let carrito = [];
+let editIndex = null; 
+
+function agregarProducto() {
+  const nombre = document.getElementById('nombre').value;
+  const precio = parseFloat(document.getElementById('precio').value);
+  const cantidad = parseInt(document.getElementById('cantidad').value);
+  const imagen = document.getElementById('imagen').value;
+
+  if (!nombre || !precio || !cantidad) {
+    alert('Completa todos los campos');
+    return;
+  }
+
+  const producto = { nombre, precio, cantidad, imagen };
+
+  if (editIndex !== null) {
+    
+    productos[editIndex] = producto;
+    editIndex = null;
+  } else {
+  
+    productos.push(producto);
+  }
+
+  mostrarProductos();
+  limpiarCampos();
+}
+
+function mostrarProductos() {
+  const div = document.getElementById('productos');
+  div.innerHTML = '';
+  productos.forEach((p, i) => {
+    div.innerHTML += `
+      <div class="producto">
+        <img src="${p.imagen}" alt="">
+        <span>${p.nombre} - Q${p.precio.toFixed(2)}</span>
+        <div>
+          <button onclick="agregarAlCarrito(${i})">Agregar al carrito</button>
+          <button onclick="editarProducto(${i})">Editar</button>
+          <button onclick="eliminarProducto(${i})">Eliminar</button>
+        </div>
+      </div>`;
+  });
+}
+
+function limpiarCampos() {
+  document.getElementById('nombre').value = '';
+  document.getElementById('precio').value = '';
+  document.getElementById('cantidad').value = '';
+  document.getElementById('imagen').value = '';
+}
+
+function editarProducto(i) {
+  const p = productos[i];
+  document.getElementById('nombre').value = p.nombre;
+  document.getElementById('precio').value = p.precio;
+  document.getElementById('cantidad').value = p.cantidad;
+  document.getElementById('imagen').value = p.imagen;
+  editIndex = i;
+}
+
+function eliminarProducto(i) {
+  if(confirm('¿Deseas eliminar este producto?')){
+    productos.splice(i,1);
+    mostrarProductos();
+  }
+}
+
+function agregarAlCarrito(i) {
+  const prod = productos[i];
+  carrito.push(prod);
+  mostrarCarrito();
+}
+
+function mostrarCarrito() {
+  const div = document.getElementById('carrito');
+  div.innerHTML = '';
+  let total = 0;
+  carrito.forEach((c, i) => {
+    total += c.precio * c.cantidad;
+    div.innerHTML += `
+      <div class="carrito-item">
+        <span>${c.nombre} (${c.cantidad}) - Q${(c.precio * c.cantidad).toFixed(2)}</span>
+        <button onclick="eliminarDelCarrito(${i})">X</button>
+      </div>`;
+  });
+  document.getElementById('total').innerText = total.toFixed(2);
+}
+
+function eliminarDelCarrito(i) {
+  carrito.splice(i, 1);
+  mostrarCarrito();
+}
+
+async function generarFactura() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+
+  const cliente = document.getElementById('cliente').value;
+  const contacto = document.getElementById('contacto').value;
+  const total = parseFloat(document.getElementById('total').innerText);
+  const iva = total * 0.12;
+  const subtotal = total - iva;
+  const fecha = new Date().toLocaleString();
+
+  
+  doc.setFontSize(18);
+  doc.text("Veterinaria Chiguagua Market", 105, 20, { align: "center" });
+  doc.setFontSize(12);
+  doc.text(`Factura`, 105, 28, { align: "center" });
+  doc.text(`Fecha: ${fecha}`, 20, 40);
+  doc.text(`Cliente: ${cliente}`, 20, 48);
+  doc.text(`Contacto: ${contacto}`, 20, 56);
+
+  
+  let startY = 70;
+  doc.setFontSize(12);
+  doc.text("Producto", 20, startY);
+  doc.text("Cantidad", 90, startY);
+  doc.text("Precio U.", 130, startY);
+  doc.text("Subtotal", 170, startY);
+  doc.line(20, startY + 2, 190, startY + 2);
+
+  let y = startY + 10;
+  carrito.forEach(item => {
+    doc.text(item.nombre, 20, y);
+    doc.text(item.cantidad.toString(), 95, y, { align: "center" });
+    doc.text(`Q${item.precio.toFixed(2)}`, 135, y, { align: "right" });
+    doc.text(`Q${(item.precio * item.cantidad).toFixed(2)}`, 190, y, { align: "right" });
+    y += 8;
+  });
+
+  y += 4;
+  doc.line(20, y, 190, y);
+  y += 6;
+  doc.text(`Subtotal: Q${subtotal.toFixed(2)}`, 150, y, { align: "right" });
+  y += 8;
+  doc.text(`IVA (12%): Q${iva.toFixed(2)}`, 150, y, { align: "right" });
+  y += 8;
+  doc.setFontSize(14);
+  doc.text(`Total: Q${total.toFixed(2)}`, 150, y, { align: "right" });
+
+  doc.save(`Factura_${cliente}.pdf`);
+
+  carrito.length = 0;
+  mostrarCarrito();
+}
+
+function borrarFacturas() {
+  if (confirm('¿Deseas eliminar las facturas guardadas?')) {
+    localStorage.clear();
+    alert('Facturas eliminadas.');
+  }
+}
+</script>
+</body>
+</html>
